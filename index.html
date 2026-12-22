@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>FrostKeep AR Ad Demo</title>
+
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
+
+    #hint {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,.65); color: #fff; padding: 8px 16px;
+      border-radius: 20px; font-size: 14px; z-index: 10; white-space: nowrap;
+    }
+    #tap {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: #e76f1c; color: #fff; padding: 8px 16px; display: none;
+      border-radius: 20px; font-size: 14px; font-weight: 600; z-index: 10; white-space: nowrap;
+    }
+    #cta {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      display: none; z-index: 10; text-decoration: none;
+      background: #d62828; color: #fff; font-weight: 700; font-size: 16px;
+      padding: 14px 26px; border-radius: 30px; box-shadow: 0 4px 14px rgba(0,0,0,.4);
+      white-space: nowrap;
+    }
+  </style>
+
+  <script>
+    /* Tap the bottle: spin it and open / close the cap */
+    AFRAME.registerComponent('bottle-tap', {
+      init: function () {
+        var el = this.el;
+        var open = false;
+        el.addEventListener('click', function () {
+          el.emit('spinnow');
+          var cap = document.querySelector('#cap');
+          open = !open;
+          cap.emit(open ? 'capopen' : 'capclose');
+          document.querySelector('#steam').setAttribute('visible', open);
+        });
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+      var target = document.querySelector('#target');
+      var bottle = document.querySelector('#bottle');
+      var hint = document.getElementById('hint');
+      var tap = document.getElementById('tap');
+      var cta = document.getElementById('cta');
+
+      target.addEventListener('targetFound', function () {
+        hint.style.display = 'none';
+        tap.style.display = 'block';
+        cta.style.display = 'block';
+        bottle.setAttribute('scale', '0.01 0.01 0.01');
+        bottle.emit('pop');
+      });
+      target.addEventListener('targetLost', function () {
+        hint.style.display = 'block';
+        tap.style.display = 'none';
+        cta.style.display = 'none';
+      });
+    });
+  </script>
+</head>
+
+<body>
+  <div id="hint">Point your camera at the ad</div>
+  <div id="tap">Tap the bottle!</div>
+  <a id="cta" href="https://example.com" target="_blank" rel="noopener">Buy now - 30% OFF</a>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; maxTrack: 1; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true;"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-assets>
+      <!-- OPTIONAL: your own GLB model. Put model.glb next to this file,
+           uncomment this line, and see the GLB block further down. -->
+      <!-- <a-asset-item id="myModel" src="./model.glb"></a-asset-item> -->
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"
+              cursor="fuse: false; rayOrigin: mouse;"
+              raycaster="far: 10000; objects: .clickable"></a-camera>
+
+    <a-light type="ambient" intensity="1.1"></a-light>
+    <a-light type="directional" position="1 2 2" intensity="1.2"></a-light>
+    <a-light type="directional" position="-2 -1 1" intensity="0.4"></a-light>
+
+    <!-- Anchored to the printed ad (target width = 1 unit) -->
+    <a-entity id="target" mindar-image-target="targetIndex: 0">
+
+      <!-- ============ 3D THERMOS BOTTLE (built from primitives) ============ -->
+      <a-entity id="bottle" position="0 0 0.35" scale="1 1 1" bottle-tap
+        animation__float="property: position; from: 0 0 0.35; to: 0 0.06 0.35; dir: alternate; dur: 1500; loop: true; easing: easeInOutSine"
+        animation__spin="property: rotation; from: 0 0 0; to: 0 360 0; dur: 1200; easing: easeInOutQuad; startEvents: spinnow"
+        animation__pop="property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 700; easing: easeOutBack; startEvents: pop">
+
+        <!-- Main body -->
+        <a-cylinder class="clickable" radius="0.17" height="0.80" position="0 0 0"
+          material="color: #1f5d3a; metalness: 0.7; roughness: 0.35"></a-cylinder>
+
+        <!-- Orange accent band -->
+        <a-cylinder class="clickable" radius="0.172" height="0.05" position="0 0.12 0"
+          material="color: #e76f1c; metalness: 0.4; roughness: 0.4"></a-cylinder>
+
+        <!-- Steel base -->
+        <a-cylinder class="clickable" radius="0.173" height="0.07" position="0 -0.435 0"
+          material="color: #c9ced3; metalness: 1; roughness: 0.25"></a-cylinder>
+
+        <!-- Shoulder (tapers to neck) -->
+        <a-cylinder class="clickable" radius-top="0.115" radius-bottom="0.17" height="0.12" position="0 0.46 0"
+          material="color: #1f5d3a; metalness: 0.7; roughness: 0.35"></a-cylinder>
+
+        <!-- Steel neck ring -->
+        <a-cylinder class="clickable" radius="0.12" height="0.035" position="0 0.5375 0"
+          material="color: #c9ced3; metalness: 1; roughness: 0.2"></a-cylinder>
+
+        <!-- Brand label on the front -->
+        <a-text value="FrostKeep" align="center" color="#ffffff" width="0.8"
+          position="0 -0.05 0.175"></a-text>
+
+        <!-- Cap (lifts and tilts when opened) -->
+        <a-entity id="cap" position="0 0.62 0"
+          animation__open="property: position; to: 0.2 0.95 0; dur: 500; easing: easeOutQuad; startEvents: capopen"
+          animation__tiltopen="property: rotation; to: 0 0 -35; dur: 500; easing: easeOutQuad; startEvents: capopen"
+          animation__close="property: position; to: 0 0.62 0; dur: 500; easing: easeInQuad; startEvents: capclose"
+          animation__tiltclose="property: rotation; to: 0 0 0; dur: 500; easing: easeInQuad; startEvents: capclose">
+          <a-cylinder class="clickable" radius="0.125" height="0.14" position="0 0 0"
+            material="color: #1a1a1a; metalness: 0.2; roughness: 0.6"></a-cylinder>
+          <a-cylinder class="clickable" radius="0.1" height="0.03" position="0 0.085 0"
+            material="color: #2b2b2b; metalness: 0.3; roughness: 0.5"></a-cylinder>
+        </a-entity>
+
+        <!-- Steam puffs (shown when the cap is open) -->
+        <a-entity id="steam" visible="false" position="0 0.6 0">
+          <a-sphere radius="0.05" position="0 0 0"
+            material="color: #ffffff; opacity: 0.5; transparent: true"
+            animation__rise="property: position; from: 0 0 0; to: 0.02 0.5 0; dur: 2200; loop: true; easing: linear"
+            animation__fade="property: material.opacity; from: 0.5; to: 0; dur: 2200; loop: true; easing: linear"></a-sphere>
+          <a-sphere radius="0.04" position="0.04 0 0"
+            material="color: #ffffff; opacity: 0.5; transparent: true"
+            animation__rise="property: position; from: 0.04 0 0; to: -0.03 0.5 0; dur: 2600; delay: 700; loop: true; easing: linear"
+            animation__fade="property: material.opacity; from: 0.5; to: 0; dur: 2600; delay: 700; loop: true; easing: linear"></a-sphere>
+          <a-sphere radius="0.045" position="-0.04 0 0"
+            material="color: #ffffff; opacity: 0.5; transparent: true"
+            animation__rise="property: position; from: -0.04 0 0; to: 0.03 0.5 0; dur: 2400; delay: 1300; loop: true; easing: linear"
+            animation__fade="property: material.opacity; from: 0.5; to: 0; dur: 2400; delay: 1300; loop: true; easing: linear"></a-sphere>
+        </a-entity>
+      </a-entity>
+
+      <!-- ============ OPTIONAL: use your own GLB instead ============
+           1) Uncomment the <a-asset-item> in <a-assets> above
+           2) Delete the whole <a-entity id="bottle"> block above
+           3) Uncomment this block. Tweak scale/position/rotation to fit.
+
+      <a-gltf-model id="bottle" class="clickable" src="#myModel"
+        position="0 0 0.2" scale="0.5 0.5 0.5" rotation="0 0 0" bottle-tap
+        animation__spin="property: rotation; from: 0 0 0; to: 0 360 0; dur: 1200; startEvents: spinnow"
+        animation__pop="property: scale; from: 0.01 0.01 0.01; to: 0.5 0.5 0.5; dur: 700; startEvents: pop">
+      </a-gltf-model>
+      ================================================================ -->
+
+    </a-entity>
+  </a-scene>
+</body>
+</html>
