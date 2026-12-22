@@ -54,7 +54,7 @@
         });
         el.addEventListener('model-error', function () {
           var e = document.getElementById('error');
-          e.textContent = 'Could not load model.glb - check the file name and upload';
+          e.textContent = 'Could not load plastic-thermos.glb - check the file name and upload';
           e.style.display = 'block';
         });
       }
@@ -98,6 +98,7 @@
   <div id="hint" class="pill">Point your camera at the ad</div>
   <div id="tap" class="pill">Tap the bottle!</div>
   <div id="error" class="pill"></div>
+  <div style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#fff;opacity:.7;z-index:10">v3 - plastic-thermos.glb</div>
   <a id="cta" href="https://example.com" target="_blank" rel="noopener">Buy now - 30% OFF</a>
 
   <a-scene
@@ -108,7 +109,7 @@
     device-orientation-permission-ui="enabled: false">
 
     <a-assets>
-      <a-asset-item id="myModel" src="./model.glb"></a-asset-item>
+      <a-asset-item id="myModel" src="./plastic-thermos.glb?v=3"></a-asset-item>
     </a-assets>
 
     <a-camera position="0 0 0" look-controls="enabled: false"
