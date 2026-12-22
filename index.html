@@ -15,7 +15,7 @@
       padding: 8px 16px; border-radius: 20px; font-size: 14px; z-index: 10; white-space: nowrap;
     }
     #hint  { background: rgba(0,0,0,.65); color: #fff; }
-    #tap   { background: #e76f1c; color: #fff; font-weight: 600; display: none; animation: bump 1.4s ease-in-out infinite; }
+    #tap   { background: #00b8d4; color: #00222b; font-weight: 700; display: none; animation: bump 1.4s ease-in-out infinite; }
     #error { background: #b00020; color: #fff; display: none; top: 56px; }
     #cta {
       position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
@@ -29,8 +29,15 @@
   </style>
 
   <script>
-    /* Auto-center and auto-scale any GLB so it fits the ad.
-       size = longest side of the model as a fraction of the ad width */
+    var ACCENT = '#7df9ff';
+
+    function mk(tag, attrs) {
+      var e = document.createElement(tag);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      return e;
+    }
+
+    /* Auto-center and auto-scale any GLB. size = longest side as a fraction of ad width */
     AFRAME.registerComponent('autofit', {
       schema: { size: { default: 1.1 } },
       init: function () {
@@ -56,34 +63,151 @@
       }
     });
 
-    /* Tap: fast spin + pulse all feature badges */
+    /* Tap the bottle: full spin + every callout flashes */
     AFRAME.registerComponent('tap-spin', {
       init: function () {
         this.el.addEventListener('click', function () {
           document.querySelector('#holder').emit('spinnow');
-          var badges = document.querySelectorAll('.badge');
-          for (var i = 0; i < badges.length; i++) badges[i].emit('pulse');
+          var c = document.querySelectorAll('.fx');
+          for (var i = 0; i < c.length; i++) c[i].emit('tapfx');
         });
       }
     });
 
-    /* Falling frost sparkles around the bottle */
+    /* Hologram callout: diamond hotspot -> line draws out -> info panel slides in */
+    AFRAME.registerComponent('callout', {
+      schema: {
+        dir:   { default: 1 },
+        len:   { default: 0.08 },
+        w:     { default: 0.5 },
+        title: { default: '' },
+        sub:   { default: '' },
+        color: { default: '#7df9ff' }
+      },
+      init: function () {
+        var d = this.data, el = this.el, dir = d.dir, timers = [];
+        var H = 0.17;
+
+        var dot = mk('a-circle', {
+          radius: 0.013, segments: 4, scale: '0.01 0.01 0.01',
+          material: 'color: ' + d.color + '; shader: flat',
+          animation__in: 'property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 350; easing: easeOutBack; startEvents: dotin'
+        });
+        var ring = mk('a-ring', {
+          'radius-inner': 0.018, 'radius-outer': 0.024, 'segments-theta': 4, visible: false,
+          material: 'color: ' + d.color + '; shader: flat; opacity: 0.9; transparent: true',
+          animation__grow: 'property: scale; from: 1 1 1; to: 3 3 3; dur: 1300; loop: true; easing: easeOutQuad',
+          animation__fade: 'property: material.opacity; from: 0.9; to: 0; dur: 1300; loop: true; easing: easeOutQuad'
+        });
+
+        var line = mk('a-entity', {
+          scale: '0.01 1 1',
+          animation__draw: 'property: scale; from: 0.01 1 1; to: 1 1 1; dur: 350; easing: easeOutQuad; startEvents: linedraw'
+        });
+        line.appendChild(mk('a-plane', {
+          width: d.len, height: 0.004, position: (dir * d.len / 2) + ' 0 0',
+          material: 'color: ' + d.color + '; shader: flat'
+        }));
+
+        var panel = mk('a-entity', {
+          position: (dir * (d.len + d.w / 2)) + ' 0 0', scale: '0.01 0.01 0.01',
+          animation__in: 'property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 450; easing: easeOutBack; startEvents: panelin',
+          animation__up: 'property: scale; to: 1.14 1.14 1.14; dur: 160; easing: easeOutQuad; startEvents: pulseup',
+          animation__down: 'property: scale; to: 1 1 1; dur: 220; easing: easeInQuad; startEvents: pulsedown'
+        });
+        panel.appendChild(mk('a-plane', {
+          width: d.w, height: H, material: 'color: #06151b; opacity: 0.86; transparent: true'
+        }));
+        panel.appendChild(mk('a-plane', {
+          width: 0.008, height: H, position: (-dir * d.w / 2) + ' 0 0.001',
+          material: 'color: ' + d.color + '; shader: flat'
+        }));
+        panel.appendChild(mk('a-text', {
+          value: d.title, align: 'center', color: '#ffffff', width: 1.0, position: '0 0.034 0.01'
+        }));
+        panel.appendChild(mk('a-text', {
+          value: d.sub, align: 'center', color: d.color, width: 0.78, position: '0 -0.038 0.01'
+        }));
+
+        el.appendChild(line);
+        el.appendChild(panel);
+        el.appendChild(ring);
+        el.appendChild(dot);
+
+        function clear() { timers.forEach(clearTimeout); timers = []; }
+
+        el.addEventListener('start', function () {
+          clear();
+          dot.emit('dotin');
+          ring.setAttribute('visible', true);
+          timers.push(setTimeout(function () { line.emit('linedraw'); }, 250));
+          timers.push(setTimeout(function () { panel.emit('panelin'); }, 550));
+        });
+        el.addEventListener('reset', function () {
+          clear();
+          dot.setAttribute('scale', '0.01 0.01 0.01');
+          line.setAttribute('scale', '0.01 1 1');
+          panel.setAttribute('scale', '0.01 0.01 0.01');
+          ring.setAttribute('visible', false);
+        });
+        el.addEventListener('tapfx', function () {
+          panel.emit('pulseup');
+          setTimeout(function () { panel.emit('pulsedown'); }, 170);
+        });
+      }
+    });
+
+    /* Viewfinder corner brackets that snap in around the ad */
+    AFRAME.registerComponent('viewfinder', {
+      init: function () {
+        var el = this.el, items = [];
+        var X = 0.52, Y = 0.62, L = 0.13, T = 0.007;
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+          var g = mk('a-entity', {
+            position: (c[0] * X) + ' ' + (c[1] * Y) + ' 0.03', scale: '0.01 0.01 0.01',
+            animation__in: 'property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 450; easing: easeOutBack; startEvents: bracketin',
+            animation__glow: 'property: scale; from: 1 1 1; to: 1.06 1.06 1.06; dur: 1100; dir: alternate; loop: true; easing: easeInOutSine; delay: 900'
+          });
+          g.appendChild(mk('a-plane', { width: L, height: T, position: (-c[0] * L / 2) + ' 0 0',
+            material: 'color: ' + ACCENT + '; shader: flat' }));
+          g.appendChild(mk('a-plane', { width: T, height: L, position: '0 ' + (-c[1] * L / 2) + ' 0',
+            material: 'color: ' + ACCENT + '; shader: flat' }));
+          el.appendChild(g); items.push(g);
+        });
+        el.addEventListener('start', function () { items.forEach(function (g, i) { setTimeout(function () { g.emit('bracketin'); }, i * 90); }); });
+        el.addEventListener('reset', function () { items.forEach(function (g) { g.setAttribute('scale', '0.01 0.01 0.01'); }); });
+      }
+    });
+
+    /* Cyan scan beam that sweeps over the bottle */
+    AFRAME.registerComponent('scanbeam', {
+      init: function () {
+        var el = this.el, t;
+        el.setAttribute('visible', false);
+        el.appendChild(mk('a-plane', { width: 0.62, height: 0.09, position: '0 0 0',
+          material: 'color: ' + ACCENT + '; shader: flat; opacity: 0.10; transparent: true; blending: additive' }));
+        el.appendChild(mk('a-plane', { width: 0.62, height: 0.012, position: '0 0 0.001',
+          material: 'color: ' + ACCENT + '; shader: flat; opacity: 0.95; transparent: true; blending: additive' }));
+        el.addEventListener('start', function () { clearTimeout(t); t = setTimeout(function () { el.setAttribute('visible', true); }, 1000); });
+        el.addEventListener('reset', function () { clearTimeout(t); el.setAttribute('visible', false); });
+      }
+    });
+
+    /* Frost sparkles drifting down */
     AFRAME.registerComponent('frost', {
       init: function () {
         var el = this.el;
-        for (var i = 0; i < 22; i++) {
-          var p = document.createElement('a-sphere');
-          var x = (Math.random() * 1.6 - 0.8).toFixed(3);
-          var z = (Math.random() * 0.5).toFixed(3);
-          var r = (0.008 + Math.random() * 0.014).toFixed(3);
+        for (var i = 0; i < 16; i++) {
+          var x = (Math.random() * 1.4 - 0.7).toFixed(3);
+          var z = (Math.random() * 0.4).toFixed(3);
           var dur = 3500 + Math.floor(Math.random() * 3500);
           var delay = Math.floor(Math.random() * 4000);
-          p.setAttribute('radius', r);
-          p.setAttribute('position', x + ' 0.8 ' + z);
-          p.setAttribute('material', 'color: #e8f6ff; shader: flat; opacity: 0.9; transparent: true');
-          p.setAttribute('animation__fall', 'property: position; from: ' + x + ' 0.8 ' + z + '; to: ' + (parseFloat(x) + 0.1) + ' -0.8 ' + z + '; dur: ' + dur + '; delay: ' + delay + '; loop: true; easing: linear');
-          p.setAttribute('animation__twinkle', 'property: material.opacity; from: 0.95; to: 0.15; dur: ' + (700 + Math.floor(Math.random() * 900)) + '; dir: alternate; loop: true; easing: easeInOutSine');
-          el.appendChild(p);
+          el.appendChild(mk('a-circle', {
+            radius: (0.008 + Math.random() * 0.012).toFixed(3), segments: 4, position: x + ' 0.8 ' + z,
+            material: 'color: #e8f6ff; shader: flat; opacity: 0.9; transparent: true',
+            animation__fall: 'property: position; from: ' + x + ' 0.8 ' + z + '; to: ' + (parseFloat(x) + 0.1) + ' -0.8 ' + z + '; dur: ' + dur + '; delay: ' + delay + '; loop: true; easing: linear',
+            animation__twinkle: 'property: material.opacity; from: 0.95; to: 0.15; dur: ' + (700 + Math.floor(Math.random() * 900)) + '; dir: alternate; loop: true; easing: easeInOutSine'
+          }));
         }
       }
     });
@@ -91,14 +215,14 @@
     document.addEventListener('DOMContentLoaded', function () {
       var target = document.querySelector('#target');
       var holder = document.querySelector('#holder');
+      var drop = document.querySelector('#drop');
       var hint = document.getElementById('hint');
       var tap = document.getElementById('tap');
       var cta = document.getElementById('cta');
-      var timers = [];
 
-      function resetBadges() {
-        timers.forEach(clearTimeout); timers = [];
-        document.querySelectorAll('.badge').forEach(function (b) { b.setAttribute('scale', '0.01 0.01 0.01'); });
+      function all(ev) {
+        var f = document.querySelectorAll('.fx');
+        for (var i = 0; i < f.length; i++) f[i].emit(ev);
       }
 
       target.addEventListener('targetFound', function () {
@@ -106,16 +230,17 @@
         tap.style.display = 'block';
         cta.style.display = 'block';
         holder.emit('pop');
-        resetBadges();
-        document.querySelectorAll('.badge').forEach(function (b, i) {
-          timers.push(setTimeout(function () { b.emit('showbadge'); }, 700 + i * 400));
-        });
+        drop.emit('drop');
+        all('reset');
+        // stagger: brackets first, then callouts one by one
+        var f = document.querySelectorAll('.fx');
+        for (var i = 0; i < f.length; i++) (function (el, n) { setTimeout(function () { el.emit('start'); }, 300 + n * 450); })(f[i], i);
       });
       target.addEventListener('targetLost', function () {
         hint.style.display = 'block';
         tap.style.display = 'none';
         cta.style.display = 'none';
-        resetBadges();
+        all('reset');
       });
     });
   </script>
@@ -125,7 +250,7 @@
   <div id="hint" class="pill">Point your camera at the ad</div>
   <div id="tap" class="pill">Tap the bottle!</div>
   <div id="error" class="pill"></div>
-  <div style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#fff;opacity:.7;z-index:10">v4</div>
+  <div style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#fff;opacity:.7;z-index:10">v5</div>
   <a id="cta" href="https://example.com" target="_blank" rel="noopener">Buy now - 30% OFF</a>
 
   <a-scene
@@ -136,7 +261,7 @@
     device-orientation-permission-ui="enabled: false">
 
     <a-assets>
-      <a-asset-item id="myModel" src="./plastic-thermos.glb?v=4"></a-asset-item>
+      <a-asset-item id="myModel" src="./plastic-thermos.glb?v=5"></a-asset-item>
     </a-assets>
 
     <a-camera position="0 0 0" look-controls="enabled: false"
@@ -146,65 +271,47 @@
     <a-light type="ambient" intensity="1.2"></a-light>
     <a-light type="directional" position="1 2 2" intensity="1.4"></a-light>
     <a-light type="directional" position="-2 -1 1" intensity="0.6"></a-light>
-    <a-light type="point" position="0 0.5 1" color="#ffd9a0" intensity="0.8"></a-light>
+    <a-light type="point" position="0 0.5 1" color="#cfefff" intensity="0.8"></a-light>
 
     <!-- Anchored to the printed ad (target width = 1 unit) -->
     <a-entity id="target" mindar-image-target="targetIndex: 0">
 
-      <!-- Glowing halo behind the bottle -->
-      <a-circle position="0 0 0.08" radius="0.55"
-        material="color: #ffb347; shader: flat; opacity: 0.28; transparent: true; blending: additive"
-        animation__pulse="property: scale; from: 1 1 1; to: 1.18 1.18 1.18; dir: alternate; dur: 1500; loop: true; easing: easeInOutSine"></a-circle>
-      <a-ring position="0 0 0.09" radius-inner="0.55" radius-outer="0.58"
-        material="color: #fff3d6; shader: flat; opacity: 0.6; transparent: true; blending: additive"
-        animation__pulse="property: scale; from: 1 1 1; to: 1.25 1.25 1.25; dir: alternate; dur: 1500; loop: true; easing: easeInOutSine"></a-ring>
+      <!-- Viewfinder corners around the ad -->
+      <a-entity class="fx" viewfinder></a-entity>
 
-      <!-- Falling frost sparkles -->
-      <a-entity id="frostfx" position="0 0 0.3" frost></a-entity>
+      <!-- Frost sparkles -->
+      <a-entity position="0 0 0.3" frost></a-entity>
 
-      <!-- Bottle: floats, pops in, does a full spin when tapped -->
+      <!-- Bottle: drops in, floats, sways, full spin on tap -->
       <a-entity id="holder" position="0 0.02 0.5" scale="1 1 1" tap-spin
-        animation__float="property: position; from: 0 0 0.5; to: 0 0.06 0.5; dir: alternate; dur: 1600; loop: true; easing: easeInOutSine"
+        animation__float="property: position; from: 0 0.02 0.5; to: 0 0.08 0.5; dir: alternate; dur: 1700; loop: true; easing: easeInOutSine"
         animation__spin="property: rotation; from: 0 0 0; to: 0 360 0; dur: 1100; easing: easeInOutQuad; startEvents: spinnow"
         animation__pop="property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 800; easing: easeOutBack; startEvents: pop">
-
-        <!-- gentle left-right sway so the front always stays visible -->
-        <a-entity
-          animation__sway="property: rotation; from: 0 -22 0; to: 0 22 0; dir: alternate; dur: 3200; loop: true; easing: easeInOutSine">
-          <!-- YOUR MODEL. If it lies on its side, try rotation="90 0 0" or "-90 0 0".
-               Bigger / smaller: change size below (1.1 now). -->
-          <a-gltf-model id="model" class="clickable" src="#myModel"
-            rotation="0 0 0" autofit="size: 1.1"></a-gltf-model>
+        <a-entity id="drop"
+          animation__drop="property: position; from: 0 0.7 0; to: 0 0 0; dur: 1000; easing: easeOutBack; startEvents: drop">
+          <a-entity
+            animation__sway="property: rotation; from: 0 -22 0; to: 0 22 0; dir: alternate; dur: 3200; loop: true; easing: easeInOutSine">
+            <!-- YOUR MODEL. Lies on its side? try rotation="90 0 0" or "-90 0 0". Size: change 1.1 -->
+            <a-gltf-model id="model" class="clickable" src="#myModel"
+              rotation="0 0 0" autofit="size: 1.1"></a-gltf-model>
+          </a-entity>
         </a-entity>
       </a-entity>
 
-      <!-- Feature badges: appear one by one around the bottle -->
-      <a-entity class="badge" position="-0.5 0.32 0.6" scale="0.01 0.01 0.01"
-        animation__in="property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 500; easing: easeOutBack; startEvents: showbadge"
-        animation__pulse="property: scale; from: 1 1 1; to: 1.25 1.25 1.25; dur: 220; dir: alternate; loop: 1; startEvents: pulse"
-        animation__bob="property: position; from: -0.5 0.32 0.6; to: -0.5 0.36 0.6; dir: alternate; dur: 1300; loop: true; easing: easeInOutSine">
-        <a-plane width="0.42" height="0.12" material="color: #0f1f17; opacity: 0.88; transparent: true"></a-plane>
-        <a-plane width="0.42" height="0.012" position="0 -0.066 0.001" material="color: #2ec4b6; shader: flat"></a-plane>
-        <a-text value="LEAK-PROOF" align="center" color="#ffffff" width="1.5" position="0 0 0.01"></a-text>
-      </a-entity>
+      <!-- Scan beam sweeping up and down the bottle -->
+      <a-entity class="fx" position="0 -0.55 0.65" scanbeam
+        animation__sweep="property: position; from: 0 -0.55 0.65; to: 0 0.58 0.65; dir: alternate; dur: 2400; loop: true; easing: easeInOutSine"></a-entity>
 
-      <a-entity class="badge" position="-0.5 -0.05 0.6" scale="0.01 0.01 0.01"
-        animation__in="property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 500; easing: easeOutBack; startEvents: showbadge"
-        animation__pulse="property: scale; from: 1 1 1; to: 1.25 1.25 1.25; dur: 220; dir: alternate; loop: 1; startEvents: pulse"
-        animation__bob="property: position; from: -0.5 -0.05 0.6; to: -0.5 -0.01 0.6; dir: alternate; dur: 1500; loop: true; easing: easeInOutSine">
-        <a-plane width="0.42" height="0.12" material="color: #0f1f17; opacity: 0.88; transparent: true"></a-plane>
-        <a-plane width="0.42" height="0.012" position="0 -0.066 0.001" material="color: #7bd88f; shader: flat"></a-plane>
-        <a-text value="BPA-FREE" align="center" color="#ffffff" width="1.5" position="0 0 0.01"></a-text>
-      </a-entity>
+      <!-- Feature callouts (hotspot -> line -> panel).
+           dir 1 = panel to the right, -1 = left. Move the hotspot with position. -->
+      <a-entity class="fx" position="0.06 0.46 0.65"
+        callout="dir: 1; title: LEAK-PROOF LID; sub: Sealed twist cap"></a-entity>
 
-      <a-entity class="badge" position="0.5 0.2 0.6" scale="0.01 0.01 0.01"
-        animation__in="property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 500; easing: easeOutBack; startEvents: showbadge"
-        animation__pulse="property: scale; from: 1 1 1; to: 1.25 1.25 1.25; dur: 220; dir: alternate; loop: 1; startEvents: pulse"
-        animation__bob="property: position; from: 0.5 0.2 0.6; to: 0.5 0.24 0.6; dir: alternate; dur: 1400; loop: true; easing: easeInOutSine">
-        <a-plane width="0.5" height="0.12" material="color: #0f1f17; opacity: 0.88; transparent: true"></a-plane>
-        <a-plane width="0.5" height="0.012" position="0 -0.066 0.001" material="color: #ff9f1c; shader: flat"></a-plane>
-        <a-text value="24H HEAT" align="center" color="#ffffff" width="1.5" position="0 0 0.01"></a-text>
-      </a-entity>
+      <a-entity class="fx" position="-0.06 0.08 0.65"
+        callout="dir: -1; title: VACUUM INSULATED; sub: Hot 24h - Cold 48h; color: #ffb347"></a-entity>
+
+      <a-entity class="fx" position="0.06 -0.38 0.65"
+        callout="dir: 1; title: BPA-FREE BODY; sub: Food-grade safe; color: #8cf5a8"></a-entity>
 
     </a-entity>
   </a-scene>
